@@ -107,6 +107,7 @@
   FX.botStart = () => { if (!el || !FX.bot) return Promise.resolve(); el.classList.add('busy'); FX.powerUp(); return Promise.race([say(pick(LINES.start)), new Promise(r => setTimeout(r, 1600))]); };
   FX.botMid = () => { if (!el || !FX.bot || el.classList.contains('talk')) return; say(pick(LINES.mid)); };
   FX.botResult = (label, pct) => { if (!el || !FX.bot) return; el.classList.remove('busy'); say(`${pct} percent. ` + pick(LINES[label] || LINES.Human)); };
+  FX.botSay = text => { if (!el || !FX.bot) return; el.classList.remove('busy'); say(text); };
   FX.botHello = () => { if (!el || !FX.bot) return; say(pick(LINES.hello)); };
   FX.setBot = v => { FX.bot = v; store('aiw_bot', v ? 'on' : 'off'); if (el) { el.classList.toggle('on', v); if (!v) { el.classList.remove('busy', 'talk', 'said'); try { speechSynthesis.cancel(); } catch (e) {} } } };
   G.FX = FX;
