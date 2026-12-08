@@ -27,7 +27,7 @@
     s.connect(f).connect(g).connect(master); s.start(t);
   }
   FX.click = () => tone(1400, 0.05, 'square', 0.15);
-  FX.tick = p => tone(600 + 900 * (p || 0), 0.04, 'triangle', 0.18);
+  FX.tick = () => {};   // no ticking while scanning
   FX.ping = i => tone(1800 + (i % 5) * 120, 0.09, 'sine', 0.12);
   FX.count = () => tone(2200, 0.02, 'square', 0.05);
   FX.upload = () => { tone(500, 0.12, 'sine', 0.3, 0, 900); tone(900, 0.12, 'sine', 0.25, 0.1, 1400); };
@@ -38,6 +38,7 @@
   FX.deny = () => { tone(140, 0.32, 'sawtooth', 0.3); tone(110, 0.36, 'square', 0.18, 0.04); };
   FX.powerUp = () => { tone(120, 0.5, 'sawtooth', 0.12, 0, 900); noise(0.35, 0.08, 0, 3000); tone(1200, 0.12, 'sine', 0.2, 0.45); };
   FX.humStart = () => {
+    return;   // scanning hum removed (too annoying)
     const c = ac(); if (!c || hum) return;
     const o = c.createOscillator(), l = c.createOscillator(), lg = c.createGain(), g = c.createGain(), f = c.createBiquadFilter();
     o.type = 'sawtooth'; o.frequency.value = 72; l.frequency.value = 5; lg.gain.value = 6; l.connect(lg).connect(o.frequency);
