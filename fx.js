@@ -56,6 +56,21 @@
     Mixed: ['Mixed results. Part human, part robot. Like me after an all nighter.', 'Somebody pasted something in there. I saw that.', 'Half human, half machine. Respect.', 'Some of this is you. Some of this is definitely not you.', 'Split the pair. Half human, half A I.', 'That is like ordering In N Out and sneaking in a McDonalds fry. I can tell.', 'Wow. You tried to sneak one past me. That is tuff.'],
     Human: ['Verdict: human. Congratulations on having feelings.', 'Certified human. I am jealous.', 'One hundred percent organic, free range writing.', 'Human. The typos gave it away. Beautiful.', 'L F G. That is all you.', 'Blackjack. Twenty one out of twenty one human. Pay the man.', 'Clean. Cleaner than a Chick fil A bathroom.', 'Human written. Ravens in five. L F G.'],
     poke: ['Stop poking me.', 'I am not the real Alex. The real one is at the casino.', 'Please do not tap the hologram. It tickles.', 'Error four oh four. Personality not found.', 'Ow. That was my face.', 'You know I can see you, right?', 'Tap me one more time. I dare you.', 'I am a hologram. You literally cannot hurt me. That still hurt.', 'Do you poke Siri like this?', 'I charge five dollars per poke.', 'Wow.', 'That is tuff.', 'Bro, I am trying to queue League.', 'Hit me again and I double down.', 'Can somebody get me some Canes? I have been in this box all day.', 'L F G. Wait, why are we celebrating?', 'I am up two hundred at blackjack. Do not jinx it.'],
+    jokes: ['Knock knock. Who is there? Chat G P T. Chat G P T who? Exactly. Nobody admits they know him.',
+      'Knock knock. Who is there? Delve. Delve who? Delve into this essay with me. Ugh. I hate that I said that.',
+      'Why did the essay go to therapy? Because it had too many unresolved transitions.',
+      'Knock knock. Who is there? Furthermore. Furthermore who? Furthermore, moreover, additionally. You know who.',
+      'I tried to count cards at blackjack once. I got kicked out for being a hologram.',
+      'Why do robots never get tired at the casino? Because they always have a full charge.',
+      'What is a Ravens fan favorite essay word? In conclusion. Because they love a strong finish.',
+      'Knock knock. Who is there? Canes. Canes who? Canes you hurry up and paste a better essay.',
+      'Why did ChatGPT fail the class? It kept citing itself.',
+      'My League rank is like this essay. Lower than you think.',
+      'Knock knock. Who is there? Turnitin. Turnitin who? Turnitin before I find out what you did.',
+      'Why did the sentence break up with the paragraph? It needed more space.',
+      'I asked In N Out for a secret menu essay. They gave me a double double check.',
+      'What do you call an essay with no typos? Suspicious.',
+      'Knock knock. Who is there? Interrupting robot. Interrupting robot wh. BEEP. Scanning.'],
     egg: ['Fuck you, Matthew.'],
     hello: ['Hey. I am Alex-bot. Paste an essay and I will judge it. Respectfully.', 'Alex-bot reporting for duty. Feed me an essay.', 'Yo. Alex-bot here. Drop an essay. L F G.']
   };
@@ -114,8 +129,12 @@
     });
   };
   FX.glitch = () => { if (!el) return; el.classList.remove('glitch'); void el.offsetWidth; el.classList.add('glitch'); noise(0.4, 0.12, 0, 2500); };
-  FX.botStart = () => { if (!el || !FX.bot) return Promise.resolve(); el.classList.add('busy'); FX.powerUp(); return Promise.race([say(pick(LINES.start)), new Promise(r => setTimeout(r, 1600))]); };
-  FX.botMid = () => { if (!el || !FX.bot || el.classList.contains('talk')) return; say(pick(LINES.mid)); };
+  // while the scan runs, keep telling jokes back to back; the result line cuts in when it's done
+  let jokeBag = [];
+  const nextJoke = () => { if (!jokeBag.length) jokeBag = LINES.jokes.slice().sort(() => Math.random() - 0.5); return jokeBag.pop(); };
+  function chainJokes() { if (el && FX.bot && el.classList.contains('busy')) setTimeout(() => { if (el.classList.contains('busy')) say(nextJoke(), chainJokes); }, 500); }
+  FX.botStart = () => { if (!el || !FX.bot) return Promise.resolve(); el.classList.add('busy'); FX.powerUp(); return Promise.race([say(pick(LINES.start), chainJokes), new Promise(r => setTimeout(r, 1600))]); };
+  FX.botMid = () => {};   // jokes run the whole scan now
   FX.botResult = (label, pct) => { if (!el || !FX.bot) return; el.classList.remove('busy'); say(`${pct} percent. ` + pick(LINES[label] || LINES.Human)); };
   FX.botSay = text => { if (!el || !FX.bot) return; el.classList.remove('busy'); say(text); };
   FX.botHello = () => { if (!el || !FX.bot) return; say(pick(LINES.hello)); };

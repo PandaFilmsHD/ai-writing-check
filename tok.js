@@ -60,8 +60,8 @@
       st += Math.max(1, Math.floor(n / 2));
     }
     const H = 2, acc = ss.map(() => new Array(H).fill(0)), cnt = new Array(ss.length).fill(0);
-    for (let b = 0; b < W.length; b += 4) {
-      const batch = W.slice(b, b + 4), seqs = [], spans = [];
+    for (let b = 0; b < W.length; b += 2) {
+      const batch = W.slice(b, b + 2), seqs = [], spans = [];
       for (const [st, n] of batch) {
         const ids = [wp.cls], sp = [];
         for (let k = st; k < st + n; k++) { const t = enc[k].slice(0, MAXLEN - 1 - ids.length); sp.push([k, ids.length, ids.length + t.length]); ids.push(...t); }
@@ -73,7 +73,7 @@
         for (let c = 0; c < H; c++) { let m = 0; for (let t = s0; t < s1; t++) m += 1 / (1 + Math.exp(-out.data[(bi * L + t) * h + c])); acc[k][c] += m / (s1 - s0); }
         cnt[k]++;
       }));
-      onBatch && onBatch(W, b, Math.min(W.length, b + 4));
+      onBatch && onBatch(W, b, Math.min(W.length, b + 2));
       await new Promise(r => setTimeout(r, 0));
     }
     return { ai: acc.map((a, i) => a[0] / Math.max(1, cnt[i])), pol: acc.map((a, i) => a[1] / Math.max(1, cnt[i])) };
