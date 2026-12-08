@@ -2,6 +2,8 @@
 
 A homemade AI writing detector that runs entirely in your browser. Paste or upload an essay (.docx, .pdf, .txt) and it labels every sentence as human, AI-generated, or AI-polished, the way Turnitin describes its detector: a sliding window of sentences, a score per sentence, and a percent of the paper flagged.
 
+The site is behind an access code: the pages are encrypted (AES-GCM) and only unlock with a valid code.
+
 Nothing you paste leaves your device. The models download once (Fast 15 MB, Accurate 120 MB) and run locally with ONNX Runtime Web.
 
 It is not Turnitin and its numbers won't match Turnitin's. No AI detector is reliable enough to be the only evidence that someone cheated.
