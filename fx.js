@@ -49,56 +49,65 @@
 
   // ---------- Alex-bot ----------
   const LINES = {
-    start: ['Beep boop. Alex-bot online. Scanning your essay.', 'Hold still. I am reading every sentence. Yes, even that one.', 'Initiating vibe check. Please do not touch the essay.', 'Booting up. Loading my one brain cell.'],
-    mid: ['Hmm. I smell a furthermore.', 'Processing. Processing. Still processing.', 'This sentence is giving chat G P T energy.', 'Calculating. My brain runs on a laptop graphics card.', 'Interesting word choice. Very interesting. Suspicious, even.'],
-    AI: ['Verdict: robot. Takes one to know one.', 'That is A I. I would know. Look at me.', 'Beep boop. That essay is one of us.'],
-    Mixed: ['Mixed results. Part human, part robot. Like me after an all nighter.', 'Somebody pasted something in there. I saw that.', 'Half human, half machine. Respect.'],
-    Human: ['Verdict: human. Congratulations on having feelings.', 'Certified human. I am jealous.', 'One hundred percent organic, free range writing.'],
-    poke: ['Stop poking me.', 'I am not the real Alex. The real one is playing video games.', 'Please do not tap the hologram. It tickles.', 'Error four oh four. Personality not found.'],
-    hello: ['Hey. I am Alex-bot. Paste an essay and I will judge it. Respectfully.']
+    start: ['Beep boop. Alex-bot online. Scanning your essay.', 'Hold still. I am reading every sentence. Yes, even that one.', 'Booting up. Loading my one brain cell.', 'Okay. Let me put on my reading glasses. I do not have eyes.', 'Scanning. If this is ChatGPT, I will find out. I always find out.'],
+    mid: ['Hmm. I smell a furthermore.', 'Processing. Processing. Still processing.', 'This sentence is giving chat G P T energy.', 'My brain runs on a laptop graphics card. Be patient.', 'Interesting word choice. Very interesting. Suspicious, even.', 'Did a human write this, or a toaster?', 'I have seen things. Terrible things. Like the word delve.'],
+    AI: ['Verdict: robot. Takes one to know one.', 'That is A I. I would know. Look at me.', 'Beep boop. That essay is one of us.', 'Busted. Your essay has the personality of a terms and conditions page.'],
+    Mixed: ['Mixed results. Part human, part robot. Like me after an all nighter.', 'Somebody pasted something in there. I saw that.', 'Half human, half machine. Respect.', 'Some of this is you. Some of this is definitely not you.'],
+    Human: ['Verdict: human. Congratulations on having feelings.', 'Certified human. I am jealous.', 'One hundred percent organic, free range writing.', 'Human. The typos gave it away. Beautiful.'],
+    poke: ['Stop poking me.', 'I am not the real Alex. The real one is playing video games.', 'Please do not tap the hologram. It tickles.', 'Error four oh four. Personality not found.', 'Ow. That was my face.', 'You know I can see you, right?', 'Tap me one more time. I dare you.', 'I am a hologram. You literally cannot hurt me. That still hurt.', 'Do you poke Siri like this?', 'I charge five dollars per poke.'],
+    egg: ['Fuck you, Matthew.'],
+    hello: ['Hey. I am Alex-bot. Paste an essay and I will judge it. Respectfully.', 'Alex-bot reporting for duty. Feed me an essay.']
   };
   const pick = a => a[Math.floor(Math.random() * a.length)];
-  let el, bubble, flapT = null, hideT = null, speaking = false, voice = null;
+  let el, bubble, hideBubbleT = null, voice = null, pokes = [], token = 0;
   function chooseVoice() {
     try { const vs = speechSynthesis.getVoices(); voice = vs.find(v => /en[-_]US/i.test(v.lang) && /Google|David|Alex|Fred/i.test(v.name)) || vs.find(v => /^en/i.test(v.lang)) || null; } catch (e) {}
   }
   try { speechSynthesis.onvoiceschanged = chooseVoice; chooseVoice(); } catch (e) {}
-  function jaw(open) { if (el) el.style.setProperty('--jaw', open.toFixed(2)); }
-  function flap(on) {
-    clearInterval(flapT); jaw(0);
-    if (on) flapT = setInterval(() => { jaw(Math.random() < 0.25 ? 0 : 0.35 + Math.random() * 0.65); if (FX.on && Math.random() < 0.5) tone(160 + Math.random() * 260, 0.06, 'square', 0.035); }, 95);
-  }
-  function show() {
-    if (!el || !FX.bot) return;
-    clearTimeout(hideT);
-    if (!el.classList.contains('on')) { el.classList.add('on'); FX.powerUp(); }
-  }
-  function hideSoon(ms) { clearTimeout(hideT); hideT = setTimeout(() => { if (!speaking && el) el.classList.remove('on', 'busy'); }, ms); }
+  // the jaw flap is a CSS animation, so it keeps moving even while the model hogs the page
+  function talking(on) { if (!el) return; el.classList.toggle('talk', on); if (on) { clearTimeout(hideBubbleT); el.classList.add('said'); } else hideBubbleT = setTimeout(() => el && el.classList.remove('said'), 2200); }
+  // resolves once the voice actually starts (or right away with sound off), so callers can wait for it
   function say(text, then) {
-    if (!el || !FX.bot) return;
-    show(); bubble.textContent = text; el.classList.add('talk');
-    const done = () => { speaking = false; flap(false); el.classList.remove('talk'); then && then(); };
-    speaking = true; flap(true);
-    const fallback = setTimeout(done, 900 + text.length * 62);
-    if (FX.on && G.speechSynthesis) {
-      try {
-        speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text);
-        u.pitch = 0.1; u.rate = 1.05; u.volume = 0.9; if (voice) u.voice = voice;
-        u.onboundary = () => jaw(1);
-        u.onend = () => { clearTimeout(fallback); done(); };
-        speechSynthesis.speak(u);
-      } catch (e) {}
-    }
+    return new Promise(started => {
+      if (!el || !FX.bot) { started(); return; }
+      const my = ++token; bubble.textContent = text; el.classList.add('said'); clearTimeout(hideBubbleT);
+      let begun = false;
+      const begin = () => { if (begun || my !== token) return; begun = true; talking(true); started(); };
+      const end = () => { if (my !== token) return; talking(false); then && then(); };
+      const est = 700 + text.length * 70;
+      if (FX.on && G.speechSynthesis) {
+        try {
+          speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(text);
+          u.pitch = 0.1; u.rate = 1.05; u.volume = 0.95; if (voice) u.voice = voice;
+          u.onstart = begin;
+          const t0 = Date.now();
+          u.onend = () => { begin(); if (Date.now() - t0 < 400) setTimeout(end, est); else end(); };
+          u.onerror = () => { begin(); setTimeout(end, est); };   // no working voice: keep the mouth going anyway
+          speechSynthesis.speak(u);
+          setTimeout(() => { if (!begun) { begin(); setTimeout(end, est); } }, 1500);   // no voice came: still animate
+          return;
+        } catch (e) {}
+      }
+      begin(); setTimeout(end, est);
+    });
   }
   FX.bot_init = root => {
     el = root; bubble = root.querySelector('.bubble');
-    root.querySelector('.holo').addEventListener('click', () => { FX.click(); say(pick(LINES.poke), () => hideSoon(2500)); });
+    if (FX.bot) el.classList.add('on');
+    root.querySelector('.holo').addEventListener('click', () => {
+      const now = Date.now(); pokes = pokes.filter(t => now - t < 4000); pokes.push(now);
+      el.classList.remove('poked'); void el.offsetWidth; el.classList.add('poked');
+      tone(900, 0.06, 'square', 0.12); tone(300, 0.15, 'sawtooth', 0.08, 0.04, 120);
+      if (pokes.length >= 5) { pokes = []; FX.glitch(); say(pick(LINES.egg)); }
+      else say(Math.random() < 0.06 ? pick(LINES.egg) : pick(LINES.poke));
+    });
   };
-  FX.botStart = () => { if (!el || !FX.bot) return; el.classList.add('busy'); say(pick(LINES.start)); };
-  FX.botMid = () => { if (!el || !FX.bot || speaking) return; say(pick(LINES.mid)); };
-  FX.botResult = (label, pct) => { if (!el || !FX.bot) return; el.classList.remove('busy'); say(`${pct} percent. ` + pick(LINES[label] || LINES.Human), () => hideSoon(3500)); };
-  FX.botHello = () => { if (!el || !FX.bot) return; say(LINES.hello[0], () => hideSoon(2500)); };
-  FX.setBot = v => { FX.bot = v; store('aiw_bot', v ? 'on' : 'off'); if (!v && el) { el.classList.remove('on', 'busy', 'talk'); flap(false); try { speechSynthesis.cancel(); } catch (e) {} } };
+  FX.glitch = () => { if (!el) return; el.classList.remove('glitch'); void el.offsetWidth; el.classList.add('glitch'); noise(0.4, 0.12, 0, 2500); };
+  FX.botStart = () => { if (!el || !FX.bot) return Promise.resolve(); el.classList.add('busy'); FX.powerUp(); return Promise.race([say(pick(LINES.start)), new Promise(r => setTimeout(r, 1600))]); };
+  FX.botMid = () => { if (!el || !FX.bot || el.classList.contains('talk')) return; say(pick(LINES.mid)); };
+  FX.botResult = (label, pct) => { if (!el || !FX.bot) return; el.classList.remove('busy'); say(`${pct} percent. ` + pick(LINES[label] || LINES.Human)); };
+  FX.botHello = () => { if (!el || !FX.bot) return; say(pick(LINES.hello)); };
+  FX.setBot = v => { FX.bot = v; store('aiw_bot', v ? 'on' : 'off'); if (el) { el.classList.toggle('on', v); if (!v) { el.classList.remove('busy', 'talk', 'said'); try { speechSynthesis.cancel(); } catch (e) {} } } };
   G.FX = FX;
 })(window);
