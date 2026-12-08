@@ -54,12 +54,12 @@
     AI: ['Verdict: robot. Takes one to know one.', 'That is A I. I would know. Look at me.', 'Beep boop. That essay is one of us.', 'Busted. Your essay has the personality of a terms and conditions page.', 'That is tuff. That is so tuff. That is A I, bro.', 'Wow. ChatGPT really said, I got this, huh.', 'This essay is more fake than my blackjack strategy.', 'Dealer busts. And so do you. That is A I.', 'You got diffed by a chatbot. Report jungle.', 'Damn. Even the hologram can tell.'],
     Mixed: ['Mixed results. Part human, part robot. Like me after an all nighter.', 'Somebody pasted something in there. I saw that.', 'Half human, half machine. Respect.', 'Some of this is you. Some of this is definitely not you.', 'Split the pair. Half human, half A I.', 'That is like ordering In N Out and sneaking in a McDonalds fry. I can tell.', 'Wow. You tried to sneak one past me. That is tuff.'],
     Human: ['Verdict: human. Congratulations on having feelings.', 'Certified human. I am jealous.', 'One hundred percent organic, free range writing.', 'Human. The typos gave it away. Beautiful.', 'L F G. That is all you.', 'Blackjack. Twenty one out of twenty one human. Pay the man.', 'Clean. Cleaner than a Chick fil A bathroom.', 'Human written. Ravens in five. L F G.'],
-    poke: ['Stop poking me.', 'I am not the real Alex. The real one is at the casino.', 'Please do not tap the hologram. It tickles.', 'Error four oh four. Personality not found.', 'Ow. That was my face.', 'You know I can see you, right?', 'Tap me one more time. I dare you.', 'I am a hologram. You literally cannot hurt me. That still hurt.', 'Do you poke Siri like this?', 'I charge five dollars per poke.', 'Wow.', 'That is tuff.', 'Bro, I am trying to queue League.', 'Hit me again and I double down.', 'Can somebody get me some Canes? I have been in this box all day.', 'L F G. Wait, why are we celebrating?', 'Animal style or I am not talking to you.', 'I am up two hundred at blackjack. Do not jinx it.'],
+    poke: ['Stop poking me.', 'I am not the real Alex. The real one is at the casino.', 'Please do not tap the hologram. It tickles.', 'Error four oh four. Personality not found.', 'Ow. That was my face.', 'You know I can see you, right?', 'Tap me one more time. I dare you.', 'I am a hologram. You literally cannot hurt me. That still hurt.', 'Do you poke Siri like this?', 'I charge five dollars per poke.', 'Wow.', 'That is tuff.', 'Bro, I am trying to queue League.', 'Hit me again and I double down.', 'Can somebody get me some Canes? I have been in this box all day.', 'L F G. Wait, why are we celebrating?', 'I am up two hundred at blackjack. Do not jinx it.'],
     egg: ['Fuck you, Matthew.'],
     hello: ['Hey. I am Alex-bot. Paste an essay and I will judge it. Respectfully.', 'Alex-bot reporting for duty. Feed me an essay.', 'Yo. Alex-bot here. Drop an essay. L F G.']
   };
   const pick = a => a[Math.floor(Math.random() * a.length)];
-  let el, bubble, hideBubbleT = null, voice = null, pokes = [], token = 0;
+  let el, bubble, hideBubbleT = null, voice = null, pokes = [], token = 0, pokeT = null;
   function chooseVoice() {
     try { const vs = speechSynthesis.getVoices(); voice = vs.find(v => /en[-_]US/i.test(v.lang) && /Google|David|Alex|Fred/i.test(v.name)) || vs.find(v => /^en/i.test(v.lang)) || null; } catch (e) {}
   }
@@ -84,7 +84,7 @@
           const t0 = Date.now();
           u.onend = () => { begin(); if (Date.now() - t0 < 400) setTimeout(end, est); else end(); };
           u.onerror = () => { begin(); setTimeout(end, est); };   // no working voice: keep the mouth going anyway
-          speechSynthesis.speak(u);
+          setTimeout(() => { if (my === token) speechSynthesis.speak(u); }, 60);   // Chrome drops a speak() fired right after cancel()
           setTimeout(() => { if (!begun) { begin(); setTimeout(end, est); } }, 1500);   // no voice came: still animate
           return;
         } catch (e) {}
@@ -99,8 +99,11 @@
       const now = Date.now(); pokes = pokes.filter(t => now - t < 4000); pokes.push(now);
       el.classList.remove('poked'); void el.offsetWidth; el.classList.add('poked');
       tone(900, 0.06, 'square', 0.12); tone(300, 0.15, 'sawtooth', 0.08, 0.04, 120);
-      if (pokes.length >= 5) { pokes = []; FX.glitch(); say(pick(LINES.egg)); }
-      else say(Math.random() < 0.06 ? pick(LINES.egg) : pick(LINES.poke));
+      // stop the current line right away; only speak once the tapping pauses, so fast taps don't stack up
+      token++; try { speechSynthesis.cancel(); } catch (e) {} talking(false);
+      clearTimeout(pokeT);
+      if (pokes.length >= 5) { pokes = []; FX.glitch(); pokeT = setTimeout(() => say(pick(LINES.egg)), 120); }
+      else pokeT = setTimeout(() => say(Math.random() < 0.06 ? pick(LINES.egg) : pick(LINES.poke)), 260);
     });
   };
   FX.glitch = () => { if (!el) return; el.classList.remove('glitch'); void el.offsetWidth; el.classList.add('glitch'); noise(0.4, 0.12, 0, 2500); };
