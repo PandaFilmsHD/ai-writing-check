@@ -1,0 +1,32 @@
+{
+ "models": [
+  {
+   "id": "base",
+   "name": "Accurate",
+   "type": "tok",
+   "threshold": 0.98,
+   "polThreshold": 0.6,
+   "note": "Accurate model (round 4): 0.8% of 954 held-out human essays flagged at 20%+, 96.6% of AI essays caught, 78% of AI sentences pasted into human essays caught, 97% of humanized AI caught (on humanizer tools it trained on, new essays), and 85% of Grammarly-style AI-polished essays labeled AI-polished.",
+   "files": [
+    "models/base.onnx.part0",
+    "models/base.onnx.part1",
+    "models/base.onnx.part2"
+   ],
+   "bytes": 120238675,
+   "raw": true
+  },
+  {
+   "id": "small",
+   "name": "Fast",
+   "type": "tok",
+   "threshold": 0.995,
+   "polThreshold": 0.52,
+   "note": "Fast model (round 4): 1.0% of held-out human essays flagged at 20%+, 93.3% of AI essays caught, 62% of pasted-in AI sentences, 86% of humanized AI.",
+   "files": [
+    "models/small.onnx.part0"
+   ],
+   "bytes": 15153497,
+   "raw": true
+  }
+ ]
+}

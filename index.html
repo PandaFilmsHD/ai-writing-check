@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Writing Check</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a late-night lab instrument, confident and a little cinematic
+   IDEA: a document scanner: the essay sits on a lit glass bed and a bright window of light slides down it, sentence by sentence
+   PICTURE: the paper itself while it is scanned, then marked up in place, beside a glowing score dial
+   COLOUR and TYPE: ink-black ground, deep teal glass, electric cyan for AI, green for human, amber for mixed; Space Grotesk UI, Source Serif for essays
+   LAYOUT: tabs (Scan, Compare drafts); scanner bed left, dial and signals right; training and how-it-works below */
+:root{color-scheme:dark;--bg:#06090c;--glass:#0d151b;--edge:#1b2a33;--ink:#e8f1f4;--mute:#8fa3ad;--cy:#3ff0e0;--cy2:rgba(63,240,224,.18);--am:#ffb547;--gr:#4be38a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 'Space Grotesk',system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button,select,textarea,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.bgfx{position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(60% 50% at 75% 0%,rgba(63,240,224,.12),transparent 70%),radial-gradient(50% 40% at 0% 100%,rgba(63,140,240,.10),transparent 70%),
+  linear-gradient(rgba(63,240,224,.045) 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,rgba(63,240,224,.045) 1px,transparent 1px) 0 0/44px 44px}
+header{display:flex;align-items:center;gap:14px;padding:26px 0 8px;flex-wrap:wrap}
+.mark{width:44px;height:44px;flex:none}
+h1{margin:0;font-size:clamp(30px,4.4vw,48px);line-height:1.05;font-weight:700;letter-spacing:-.02em}
+h1 span{color:var(--cy);text-shadow:0 0 24px rgba(63,240,224,.5)}
+.sub{color:var(--mute);margin:6px 0 0;max-width:70ch}
+.tabs{display:inline-flex;gap:4px;background:#0a1116;border:1px solid var(--edge);border-radius:14px;padding:4px;margin-left:auto}
+.tabs button{min-height:40px;padding:0 16px;border:0;border-radius:10px;background:transparent;color:var(--mute);cursor:pointer;font-weight:700}
+.tabs button[aria-selected=true]{background:#13212a;color:var(--ink);box-shadow:inset 0 0 0 1px rgba(63,240,224,.35)}
+</style>
+<div class="bgfx"></div>
+<div class="wrap">
+<header>
+  <svg class="mark" viewBox="0 0 44 44" aria-hidden="true"><rect x="7" y="4" width="30" height="36" rx="4" fill="#0d151b" stroke="#3ff0e0" stroke-width="2"/><g stroke="#8fa3ad" stroke-width="2" stroke-linecap="round"><path d="M13 13h18M13 19h14M13 31h16"/></g><rect x="4" y="22" width="36" height="5" rx="2.5" fill="#3ff0e0"><animate attributeName="y" values="8;30;8" dur="3s" repeatCount="indefinite"/></rect></svg>
+  <div><h1>AI Writing <span>Check</span></h1></div>
+  <div class="tabs" role="tablist"><button role="tab" id="tabScan" aria-selected="true">Scan</button><button role="tab" id="tabCmp" aria-selected="false">Compare drafts</button></div>
+</header>
+<p class="sub">Paste or upload an essay and watch it get scanned the way Turnitin describes its detector: a window of sentences slides down the paper, every sentence gets a score, and you get the percent flagged. Homemade, so its numbers won't match Turnitin's.</p>
+</div>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:20px;margin-top:22px;align-items:stretch}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:linear-gradient(180deg,rgba(13,21,27,.92),rgba(9,14,18,.92));border:1px solid var(--edge);border-radius:18px;position:relative;overflow:hidden}
+.bed{padding:18px;display:flex;flex-direction:column}
+.bedtop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.dot{width:9px;height:9px;border-radius:50%;background:#26343c}.dot.on{background:var(--cy);box-shadow:0 0 12px var(--cy);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.lbl{font-size:13px;color:var(--mute)}
+.paper{position:relative;flex:1 1 auto;min-height:clamp(380px,56vh,560px);border-radius:12px;background:#0a1116;border:1px solid var(--edge);overflow:hidden;transition:border-color .2s}
+.paper.drag{border-color:var(--cy);box-shadow:0 0 0 3px rgba(63,240,224,.2)}
+textarea{position:absolute;inset:0;width:100%;height:100%;resize:none;border:0;background:transparent;padding:22px 24px;font:17px/1.75 'Source Serif 4',Georgia,serif;outline:none}
+textarea::placeholder{color:#55666f}
+.view{position:absolute;inset:0;overflow:auto;padding:22px 24px;font:17px/1.75 'Source Serif 4',Georgia,serif;display:none}
+.view p{margin:0 0 1em}
+.paper.scan .view,.paper.done .view{display:block}.paper.scan textarea,.paper.done textarea{display:none}
+.s{border-radius:4px;transition:background .35s,color .35s,box-shadow .35s;color:#6f828b;cursor:help}
+.done .s,.cview .s{color:var(--ink)}
+.s.seen{color:var(--ink)}
+.s.win{background:rgba(63,240,224,.10);box-shadow:0 0 0 1px rgba(63,240,224,.35);color:#fff}
+.s.f{background:var(--cy2);box-shadow:inset 0 -2px 0 var(--cy);animation:pop .5s both}
+.s.n{background:rgba(255,181,71,.15)}
+.s.p{background:rgba(176,132,255,.16);box-shadow:inset 0 -2px 0 #b084ff}
+@keyframes pop{from{background:rgba(63,240,224,.6)}}
+.beam{position:absolute;left:0;right:0;height:90px;pointer-events:none;opacity:0;transition:top .35s ease,opacity .3s;background:linear-gradient(180deg,transparent,rgba(63,240,224,.14) 45%,rgba(63,240,224,.14) 55%,transparent)}
+.beam::after{content:'';position:absolute;left:0;right:0;top:50%;height:2px;background:var(--cy);box-shadow:0 0 18px 3px rgba(63,240,224,.7)}
+.paper.scan .beam{opacity:1}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.btn{min-height:46px;padding:0 18px;border-radius:12px;border:1px solid var(--edge);background:#111c23;cursor:pointer;font-weight:700;transition:border-color .2s}
+.btn:hover{border-color:var(--cy)}
+.go{background:var(--cy);color:#022421;border-color:var(--cy);animation:glow 2.6s infinite}
+@keyframes glow{0%{box-shadow:0 0 0 0 rgba(63,240,224,.45)}70%{box-shadow:0 0 0 14px rgba(63,240,224,0)}100%{box-shadow:0 0 0 0 rgba(63,240,224,0)}}
+.btn:disabled{opacity:.5;cursor:wait;animation:none}
+select{min-height:46px;background:#111c23;border:1px solid var(--edge);border-radius:12px;padding:0 12px}
+.bar{height:3px;background:#111c23;border-radius:9px;overflow:hidden;margin-top:14px}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cy),#7af7ff);box-shadow:0 0 10px var(--cy);transition:width .25s}
+.status{font-size:13px;color:var(--mute);margin-top:6px;min-height:20px}
+.hide{display:none!important}
+</style>
+<main class="wrap" id="scanTab">
+<div class="grid">
+  <section class="panel bed">
+    <div class="bedtop"><span class="dot" id="dot"></span><span class="lbl" id="mode">Scanner bed: paste an essay or drop a .docx, .pdf or .txt file</span></div>
+    <div class="paper" id="paper">
+      <textarea id="txt" placeholder="Paste an essay here, or drop a .docx / .pdf / .txt file. 300+ words works best."></textarea>
+      <div class="view" id="view"></div>
+      <div class="beam" id="beam"></div>
+    </div>
+    <div class="ctl">
+      <button class="btn go" id="go">Scan essay</button>
+      <select id="model" aria-label="Model"></select>
+      <button class="btn" id="up">Upload file</button>
+      <button class="btn" id="edit" hidden>Edit text</button>
+      <button class="btn" id="clear">Clear</button>
+      <span class="lbl" id="wc">0 words</span>
+      <input type="file" id="file" accept=".txt,.docx,.pdf,.md" hidden>
+    </div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="status" id="status">Loading…</div>
+  </section>
+
+<style>
+.dialp{padding:22px;display:flex;flex-direction:column;gap:14px}
+.dial{position:relative;width:min(100%,270px);aspect-ratio:1;margin:0 auto}
+.dial svg{width:100%;height:100%;transform:rotate(-90deg)}
+.dial .tick{stroke:#1b2a33}
+.dial .arc{stroke:url(#g);stroke-linecap:round;opacity:0;transition:stroke-dashoffset 1.4s cubic-bezier(.2,.8,.2,1),opacity .3s;filter:drop-shadow(0 0 8px rgba(63,240,224,.6))}
+.dial .spin{transform-origin:50% 50%;animation:spin 1.2s linear infinite;opacity:0;transition:opacity .3s}
+.dial.busy .spin{opacity:1}
+@keyframes spin{to{transform:rotate(360deg)}}
+.read{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.num{font-size:clamp(54px,7vw,72px);font-weight:700;line-height:1;letter-spacing:-.03em}
+.num.ai{color:var(--cy);text-shadow:0 0 30px rgba(63,240,224,.55)}
+.num.low{color:var(--gr);text-shadow:0 0 26px rgba(75,227,138,.45)}
+.num.mix{color:var(--am);text-shadow:0 0 26px rgba(255,181,71,.4)}
+.cap{font-size:13px;color:var(--mute);margin-top:6px}
+.chips{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.chip{border-radius:99px;padding:4px 12px;font-size:14px;font-weight:700;border:1px solid var(--edge);background:#0a1116}
+.chip.Pol{color:#cdb2ff;border-color:rgba(176,132,255,.55)}
+.chip.Human{color:var(--gr);border-color:rgba(75,227,138,.5)}.chip.Mixed{color:var(--am);border-color:rgba(255,181,71,.5)}.chip.AI{color:var(--cy);border-color:rgba(63,240,224,.5)}
+.verdict{font-size:17px;font-weight:700;text-align:center;text-wrap:balance;min-height:48px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stats div{background:#0a1116;border:1px solid var(--edge);border-radius:12px;padding:10px 12px}
+.stats b{display:block;font-size:22px}.stats span{font-size:13px;color:var(--mute)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:6px;vertical-align:middle}
+details{border-top:1px solid var(--edge);padding-top:10px}
+summary{cursor:pointer;color:var(--mute);min-height:32px;font-weight:700}
+input[type=range]{width:100%;accent-color:var(--cy)}
+.note{font-size:13px;color:var(--mute)}
+.sig{display:grid;gap:8px;margin-top:6px}
+.sig div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;background:#0a1116;border:1px solid var(--edge);border-radius:10px;padding:8px 10px}
+.sig b{font-size:14px}.sig em{font-style:normal;font-size:13px;font-weight:700;white-space:nowrap}.sig small{grid-column:1/-1;color:var(--mute);font-size:13px}
+.sig .ai{color:var(--cy)}.sig .hu{color:var(--gr)}.sig .ne{color:var(--mute)}.sig .warn{color:var(--am)}
+#tip{position:fixed;pointer-events:none;background:#05080a;border:1px solid var(--cy);color:#fff;font-size:13px;padding:8px 10px;border-radius:10px;display:none;z-index:9;max-width:300px;line-height:1.45}
+#tip b{color:var(--cy)}#tip ul{margin:4px 0 0;padding-left:16px}
+</style>
+  <aside class="panel dialp">
+    <div class="dial" id="dial">
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7af7ff"/><stop offset="1" stop-color="#3ff0e0"/></linearGradient></defs>
+        <circle cx="100" cy="100" r="84" fill="none" class="tick" stroke-width="14" stroke-dasharray="2 6.8"/>
+        <circle cx="100" cy="100" r="84" fill="none" class="arc" id="arc" stroke-width="14" stroke-dasharray="527.8" stroke-dashoffset="527.8"/>
+        <circle cx="100" cy="100" r="66" fill="none" class="spin" stroke="#3ff0e0" stroke-width="2" stroke-dasharray="40 375" stroke-linecap="round"/>
+      </svg>
+      <div class="read"><div class="num" id="pct">--</div><div class="cap">of the paper flagged as AI</div></div>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="verdict" id="verdict">Paste something and hit scan.</div>
+    <div class="stats">
+      <div><b id="sF">-</b><span>flagged</span></div>
+      <div><b id="sN">-</b><span>sentences</span></div>
+      <div><b id="sW">-</b><span>words</span></div>
+    </div>
+    <div class="legend"><span><i style="background:var(--cy2);box-shadow:inset 0 -2px 0 var(--cy)"></i>Likely AI</span><span><i style="background:rgba(176,132,255,.3);box-shadow:inset 0 -2px 0 #b084ff"></i>AI-polished</span><span><i style="background:rgba(255,181,71,.25)"></i>Close to the line</span><span>Hover a sentence to see why</span></div>
+    <details id="sigbox"><summary>Writing signals</summary><div class="sig" id="sig"><span class="note">Scan something to see its signals.</span></div>
+      <p class="note">These are hints a person can see. The score itself comes from the trained model, which picks up far more than these.</p></details>
+    <details><summary>Settings</summary>
+      <label class="note" for="thr">Sentence threshold <b id="thrv"></b> (higher means fewer flags)</label>
+      <input type="range" id="thr" min="0.30" max="0.9999" step="0.0001">
+      <label class="note"><input type="checkbox" id="force"> Score papers under 300 words anyway</label>
+    </details>
+    <div class="note" id="mstats"></div>
+  </aside>
+</div>
+</main>
+
+<style>
+.cgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:22px}
+@media(max-width:860px){.cgrid{grid-template-columns:minmax(0,1fr)}}
+.cside{padding:18px;display:flex;flex-direction:column;gap:12px}
+.chead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.chead h3{margin:0;font-size:20px}
+.cbox{position:relative;height:clamp(300px,46vh,460px);border-radius:12px;background:#0a1116;border:1px solid var(--edge);overflow:hidden}
+.cbox.drag{border-color:var(--cy)}
+.cview{position:absolute;inset:0;overflow:auto;padding:18px 20px;font:16px/1.7 'Source Serif 4',Georgia,serif;display:none}
+.cview p{margin:0 0 1em}
+.cbox.done textarea{display:none}.cbox.done .cview{display:block}
+.mini{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;min-height:44px}
+.mini b{font-size:40px;line-height:1}
+.delta{margin-top:18px;padding:18px;text-align:center;font-size:20px;font-weight:700}
+.delta small{display:block;font-size:14px;color:var(--mute);font-weight:400;margin-top:4px}
+</style>
+<main class="wrap hide" id="cmpTab">
+  <div class="cgrid">
+    <section class="panel cside" data-side="A">
+      <div class="chead"><h3>Draft A</h3><button class="btn cup">Upload</button><button class="btn cedit" hidden>Edit</button><span class="lbl cwc">0 words</span></div>
+      <div class="cbox"><textarea placeholder="Paste your first draft"></textarea><div class="cview"></div></div>
+      <div class="mini"><b class="cnum">--</b><span class="chip cchip hide"></span><span class="note cinfo"></span></div>
+    </section>
+    <section class="panel cside" data-side="B">
+      <div class="chead"><h3>Draft B</h3><button class="btn cup">Upload</button><button class="btn cedit" hidden>Edit</button><span class="lbl cwc">0 words</span></div>
+      <div class="cbox"><textarea placeholder="Paste your revised draft"></textarea><div class="cview"></div></div>
+      <div class="mini"><b class="cnum">--</b><span class="chip cchip hide"></span><span class="note cinfo"></span></div>
+    </section>
+  </div>
+  <div class="ctl"><button class="btn go" id="cgo">Compare drafts</button><select id="cmodel" aria-label="Model"></select><span class="note">Both drafts are scored with the same model and threshold.</span></div>
+  <div class="bar"><i id="cbar"></i></div>
+  <div class="status" id="cstatus"></div>
+  <div class="panel delta hide" id="delta"></div>
+  <input type="file" id="cfile" accept=".txt,.docx,.pdf,.md" hidden>
+</main>
+<div id="tip"></div>
+
+<style>
+h2{font-size:26px;margin:44px 0 0;line-height:1.1}
+.train{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;margin:16px 0 0}
+@media(max-width:860px){.train{grid-template-columns:minmax(0,1fr)}}
+.tcard{background:rgba(13,21,27,.8);border:1px solid var(--edge);border-radius:16px;padding:18px}
+.tcard h3{margin:0 0 10px;font-size:17px}
+.tchips{display:flex;flex-wrap:wrap;gap:8px}
+.tchips span{border:1px solid var(--edge);border-radius:99px;padding:4px 11px;font-size:14px;background:#0a1116}
+.tchips.ai span{border-color:rgba(63,240,224,.35);color:#c9fbf6}
+.big3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.big3 div{background:#0a1116;border:1px solid var(--edge);border-radius:12px;padding:12px}
+.big3 b{display:block;font-size:26px;color:var(--cy)}.big3 span{font-size:13px;color:var(--mute)}
+.tcard p{margin:8px 0 0;color:var(--mute);font-size:15px}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px;margin:16px 0 48px}
+.how div{background:rgba(13,21,27,.8);border:1px solid var(--edge);border-radius:16px;padding:18px}
+.how b{display:block;margin-bottom:4px;font-size:17px}.how b em{font-style:normal;color:var(--cy);margin-right:8px}
+.how p{margin:0;color:var(--mute);font-size:15px}
+</style>
+<section class="wrap">
+  <h2>What it was trained on</h2>
+  <div class="train">
+    <div class="tcard">
+      <div class="big3">
+        <div><b>89,000</b><span>essays and passages</span></div>
+        <div><b>237,000</b><span>training examples, every sentence labeled</span></div>
+        <div><b>20+</b><span>AI models and 10 paid humanizers</span></div>
+      </div>
+      <h3>Human writing</h3>
+      <div class="tchips"><span>Grade 6 to 12 student essays (Persuade, ASAP)</span><span>College style essays (IvyPanda)</span><span>Ghostbuster essay set</span><span>arXiv paper abstracts</span><span>Wikipedia, blogs, textbooks</span></div>
+      <h3 style="margin-top:14px">AI writing</h3>
+      <div class="tchips ai"><span>Claude Haiku 4.5</span><span>Claude (Ghostbuster set)</span><span>GPT-4.1</span><span>GPT-5 nano</span><span>GPT-oss 120B</span><span>Gemini 3 Flash</span><span>Gemini 3.6 Flash</span><span>DeepSeek V4</span><span>DeepSeek Chat</span><span>Kimi K3</span><span>Qwen 3.6</span><span>Llama 3</span><span>Mistral 7B</span><span>ChatGPT (3.5 era)</span><span>Qwen 2.5 rewrites</span></div>
+      <h3 style="margin-top:14px">Tricky stuff</h3>
+      <div class="tchips"><span>1,000+ outputs from 10 paid humanizers (Undetectable AI, StealthGPT, HIX Bypass and more)</span><span>3,000 humanized rewrites</span><span>3,000 Grammarly-style AI-polished human essays</span><span>700 AI mirror essays on topics it used to wrongly flag</span></div>
+      <p>Plus 45,000 mixed examples where human, AI and AI-polished stretches are spliced together, so it learns exactly where a paper switches. The public data is free on Hugging Face; the rewrites were made with a local AI on an RTX 4060.</p>
+    </div>
+    <div class="tcard">
+      <h3>How it was trained</h3>
+      <p>Two ELECTRA transformer models that label every word as AI-generated, AI-polished or human, then average that per sentence. The Accurate model (ELECTRA base, 110M parameters) and the Fast one (ELECTRA small, 14M) were trained on an RTX 4060 laptop GPU.</p><p>Round 4 also hunted its own mistakes: the earlier model was run over 38,000 human essays, the 2,600 it wrongly flagged were trained on extra hard, and AI essays were written on those same topics so it learns the real difference.</p>
+      <p>Testing used about 1,900 human essays and 1,500 AI texts on topics the models never saw, plus Claude Opus 5 and Qwen 3.8 text they were never trained on at all. The cutoff is set like Turnitin's: keep real human essays flagged at 20%+ around 1%.</p>
+      <p id="tstats"></p>
+    </div>
+  </div>
+  <h2>How the scan works</h2>
+  <div class="how">
+    <div><b><em>1</em>Clean and split</b><p>Hidden characters and look-alike letters (a humanizer trick) are cleaned out, then the essay is cut into sentences. Headings and lines under 4 words are skipped.</p></div>
+    <div><b><em>2</em>Slide</b><p>A window of whole sentences (up to about 250 words) moves down the paper, each one starting halfway into the last. The model labels every word in it. That glowing box is the window.</p></div>
+    <div><b><em>3</em>Score</b><p>Each sentence gets an AI score and an AI-polished score, averaged over every window it was in. Over the AI threshold is cyan; human writing touched up by AI is purple.</p></div>
+    <div><b><em>4</em>Verdict</b><p>Under 20% flagged reads as Human, since low scores are usually false positives. 80%+ reads as AI. In between, with clear human and AI stretches, reads as Mixed.</p></div>
+  </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/ort.wasm.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mammoth@1.13.0/mammoth.browser.min.js"></script>
+<script src="tok.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MAXW = 260, MAXLEN = 320, CIRC = 527.8;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let CFG, wp, sess = {}, last = null, spans = [];
+
+ort.env.wasm.numThreads = 1;
+ort.env.wasm.wasmPaths = { mjs: 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/ort-wasm-simd-threaded.mjs', wasm: new URL('ort/ort-wasm-simd-threaded.wasm', location.href).href };
+const logit = p => Math.log(Math.max(p, 1e-7) / Math.max(1 - p, 1e-7));
+
+// ---------- model loading and window scoring ----------
+async function fetchBytes(url, onBytes) {
+  const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status);
+  const rd = r.body.getReader(), chunks = []; let n = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; chunks.push(value); n += value.length; onBytes(value.length); }
+  const out = new Uint8Array(n); let o = 0; for (const c of chunks) { out.set(c, o); o += c.length; } return out;
+}
+// model weights ship as base64 text chunks (the artifact host serves text, not raw .onnx files)
+function b64(bytes) {
+  const str = new TextDecoder().decode(bytes).replace(/\s+/g, '');
+  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(str);
+  const bin = atob(str), out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+async function getSession(m, say, bar) {
+  if (sess[m.id]) return sess[m.id];
+  let got = 0;
+  const dec = m.raw ? (x => x) : b64;
+  const parts = await Promise.all(m.files.map(async f => dec(await fetchBytes(f, b => { got += b; bar(got / m.bytes); say(`Downloading ${m.name} model: ${(got / 1e6).toFixed(1)} of ${(m.bytes / 1e6).toFixed(0)} MB (only the first time)`); }))));
+  const all = new Uint8Array(parts.reduce((a, p) => a + p.length, 0)); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
+  say('Warming up the model…');
+  sess[m.id] = await ort.InferenceSession.create(all, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
+  return sess[m.id];
+}
+async function runIds(s, seqs) {
+  const L = Math.max(...seqs.map(e => e.length)), B = seqs.length;
+  const ids = new BigInt64Array(B * L), am = new BigInt64Array(B * L), tt = new BigInt64Array(B * L);
+  seqs.forEach((e, b) => e.forEach((v, j) => { ids[b * L + j] = BigInt(v); am[b * L + j] = 1n; }));
+  return (await s.run({ input_ids: new ort.Tensor('int64', ids, [B, L]), attention_mask: new ort.Tensor('int64', am, [B, L]), token_type_ids: new ort.Tensor('int64', tt, [B, L]) })).logits;
+}
+async function scoreText(raw, m, hooks) {
+  const ss = splitSentences(raw), n = ss.length, WIN = m.win || 7, wins = [];
+  const s = await getSession(m, hooks.say, hooks.bar);
+  const base = { ss, n, words: ss.reduce((a, x) => a + x.split(/\s+/).length, 0), tricks: textTricks(raw), Tp: m.polThreshold };
+  if (m.type === 'tok') {   // round 4: the model labels every sentence (AI, AI-polished)
+    hooks.bar(0);
+    const o = await scoreTokens(ss, wp, seqs => runIds(s, seqs), MAXLEN, (W, start, d) => {
+      hooks.bar(d / W.length); hooks.say(`Scoring window ${d} of ${W.length}`); hooks.win && hooks.win(W, start, d);
+    });
+    return { ...base, sc: o.ai, pol: o.pol };
+  }
+  for (let st = 0; st < Math.max(1, n - WIN + 1); st++) {
+    let w = ss.slice(st, st + WIN);
+    while (w.join(' ').split(/\s+/).length > MAXW && w.length > 3) w = w.slice(0, -1);
+    wins.push([st, w.length]);
+  }
+  const texts = wins.map(([a, l]) => ss.slice(a, a + l).join(' ')), p = [], BS = 4;
+  hooks.bar(0);
+  for (let i = 0; i < texts.length; i += BS) {
+    const enc = texts.slice(i, i + BS).map(t => wp.encode(t, MAXLEN));
+    const L = Math.max(...enc.map(e => e.length)), B = enc.length;
+    const ids = new BigInt64Array(B * L), am = new BigInt64Array(B * L), tt = new BigInt64Array(B * L);
+    enc.forEach((e, b) => e.forEach((v, j) => { ids[b * L + j] = BigInt(v); am[b * L + j] = 1n; }));
+    const r = await s.run({ input_ids: new ort.Tensor('int64', ids, [B, L]), attention_mask: new ort.Tensor('int64', am, [B, L]), token_type_ids: new ort.Tensor('int64', tt, [B, L]) });
+    const out = r.logits.data, per = out.length / B;
+    for (let b = 0; b < B; b++) p.push(1 / (1 + Math.exp(-out[b * per])));
+    hooks.bar(p.length / wins.length); hooks.say(`Scoring window ${p.length} of ${wins.length}`);
+    hooks.win && hooks.win(wins, i, p.length);
+    await new Promise(r => setTimeout(r, 0));
+  }
+  const acc = new Array(n).fill(0), cnt = new Array(n).fill(0);
+  wins.forEach(([a, l], i) => { for (let j = a; j < a + l; j++) { acc[j] += p[i]; cnt[j]++; } });
+  return { ...base, sc: acc.map((v, i) => v / Math.max(1, cnt[i])), pol: null };
+}
+
+// ---------- verdict, confidence, signals ----------
+function judge(r, T) {
+  const flags = r.sc.map(v => v > T), flagged = flags.filter(Boolean).length, pct = Math.round(100 * flagged / r.n);
+  const lt = logit(T), margins = r.sc.map(v => Math.abs(logit(v) - lt)), border = margins.filter(d => d < 2).length / r.n;
+  let runsAI = 0, runsHu = 0, cur = null, len = 0;
+  const close = () => { if (cur === true && len >= 2) runsAI++; if (cur === false && len >= 3) runsHu++; };
+  flags.forEach(f => { if (f === cur) len++; else { close(); cur = f; len = 1; } }); close();
+  let label = pct < 20 ? 'Human' : pct >= 80 ? 'AI' : (runsAI && runsHu ? 'Mixed' : 'AI');
+  if (label === 'AI' && pct < 50 && runsHu) label = 'Mixed';
+  let conf = 'High';
+  if (r.words < 300 || border > 0.3) conf = 'Uncertain';
+  else if (border > 0.12 || (pct >= 12 && pct <= 30) || r.words < 450) conf = 'Moderate';
+  const pflags = r.pol ? r.pol.map((v, i) => !flags[i] && v > r.Tp) : r.sc.map(() => false);
+  const polPct = Math.round(100 * pflags.filter(Boolean).length / r.n);
+  return { flags, flagged, pct, label, conf, margins, pflags, polPct };
+}
+const AIPHR = ['delve','delves','delving','tapestry','testament to','it is important to note','it\'s important to note','it is worth noting','in today\'s','ever-evolving','ever-changing','fast-paced','navigate the','navigating the','plays a crucial role','plays a pivotal role','plays a vital role','pivotal','crucial','vital role','underscore','underscores','underscoring','highlighting','fostering','foster a','a sense of','multifaceted','landscape','realm','intricate','nuanced','seamless','seamlessly','robust','leverage','leveraging','holistic','comprehensive','profound','remarkable','vibrant','embark','resonate','resonates','in conclusion','ultimately','furthermore','moreover','additionally','notably','serves as','stands as','shed light','sheds light','paving the way','game-changer','unlock','elevate','showcasing','showcases','valuable insight','transformative','interplay','reshaping','harness','harnessing','in summary','overall,','not only','dynamic','enhance','enhancing','commitment to','a myriad of','myriad','invaluable','meticulous','meticulously','beacon','bustling','cornerstone','endeavor','realm of','key role'];
+const PHRRE = new RegExp('\\b(' + AIPHR.map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi');
+const TRANS = /^(Furthermore|Moreover|Additionally|In addition|However|Overall|Ultimately|In conclusion|Consequently|Thus|Therefore|Similarly|Notably|Importantly|Conversely|Indeed|Firstly|Secondly|Lastly|Finally)\b/;
+const wc = s => s.split(/\s+/).filter(Boolean).length;
+function signals(r) {
+  const lens = r.ss.map(wc), mean = lens.reduce((a, b) => a + b, 0) / lens.length;
+  const sd = Math.sqrt(lens.reduce((a, b) => a + (b - mean) ** 2, 0) / lens.length), cv = sd / mean;
+  const text = r.ss.join(' '), phr = (text.match(PHRRE) || []).length, per300 = phr / r.words * 300;
+  const trans = r.ss.filter(s => TRANS.test(s)).length / r.n;
+  const dashes = (text.match(/—|\s-\s|\s–\s/g) || []).length / r.words * 300;
+  const w = text.toLowerCase().match(/[a-z']+/g) || [], seg = 50; let ttr = 0, k = 0;
+  for (let i = 0; i + seg <= w.length; i += 25) { ttr += new Set(w.slice(i, i + seg)).size / seg; k++; }
+  ttr = k ? ttr / k : new Set(w).size / Math.max(1, w.length);
+  const tag = (v, ai, hu, flip) => (flip ? v > ai : v < ai) ? ['ai', 'AI-like'] : (flip ? v < hu : v > hu) ? ['hu', 'Human-like'] : ['ne', 'Neutral'];
+  const out = [
+    ['Sentence length variety', cv.toFixed(2), tag(cv, 0.33, 0.5), 'AI tends to write sentences of very similar length. People mix short and long ones.'],
+    ['AI-style words per 300', per300.toFixed(1), tag(per300, 3, 1, true), 'Words like "crucial", "furthermore", "a testament to" show up far more in AI writing.'],
+    ['Transition openers', Math.round(trans * 100) + '%', tag(trans, 0.2, 0.08, true), 'Share of sentences starting with words like "Moreover" or "Additionally".'],
+    ['Word variety', ttr.toFixed(2), ['ne', 'Info'], 'Unique words per 50-word stretch. Mostly depends on topic and level.'],
+    ['Dashes per 300 words', dashes.toFixed(1), tag(dashes, 1.5, 0.3, true), 'Newer AI models lean heavily on dashes.'],
+  ];
+  if (r.tricks.total) out.unshift(['Hidden or look-alike characters', r.tricks.total, ['warn', 'Humanizer trick'], `${r.tricks.look} letters from other alphabets and ${r.tricks.hidden} invisible characters were cleaned out before scoring. Humanizer tools add these to fool detectors.`]);
+  return { out, mean, cv };
+}
+function reasons(r, i, T, sig) {
+  const s = r.ss[i], v = r.sc[i], out = [];
+  const phr = [...new Set((s.match(PHRRE) || []).map(x => x.toLowerCase()))];
+  if (phr.length) out.push('AI-style words: ' + phr.slice(0, 4).map(x => '"' + x + '"').join(', '));
+  if (TRANS.test(s)) out.push('Opens with a stock transition ("' + s.match(TRANS)[0] + '")');
+  const l = wc(s); if (sig.cv < 0.4 && Math.abs(l - sig.mean) < 0.25 * sig.mean) out.push('Same length as most sentences here (very even rhythm)');
+  if (/—/.test(s)) out.push('Uses a dash');
+  const nb = [r.sc[i - 1], r.sc[i + 1]].filter(x => x !== undefined && x > T).length;
+  if (v > T && nb) out.push('Part of a run of flagged sentences');
+  if (v > T && !out.length) out.push('No obvious surface tells. The model is reacting to overall word choice and flow');
+  if (v <= T && !out.length) out.push('Nothing stood out');
+  return out;
+}
+
+// ---------- rendering ----------
+function paperHTML(raw) {
+  let html = '', k = 0;
+  for (const para of raw.split(/\n\s*\n|\n/)) {
+    const ps = splitSentences(para);
+    if (!ps.length) { if (para.trim()) html += `<p style="color:#55666f">${esc(para.trim())}</p>`; continue; }
+    html += '<p>' + ps.map(s => `<span class="s" data-i="${k++}">${esc(s)}</span>`).join(' ') + '</p>';
+  }
+  return html;
+}
+function paint(spanList, r, j, stagger) {
+  spanList.forEach((x, i) => {
+    const f = j.flags[i], near = !f && j.margins[i] < 2.5;
+    x.classList.toggle('n', !!near && !j.pflags[i]);
+    x.classList.toggle('p', !!j.pflags[i]);
+    if (f && !x.classList.contains('f')) { x.style.animationDelay = stagger && !calm ? (i * 25) + 'ms' : '0ms'; x.classList.add('f'); }
+    if (!f) x.classList.remove('f');
+  });
+}
+const setBar = f => { $('bar').style.width = (f * 100).toFixed(1) + '%'; };
+const status = t => { $('status').textContent = t; };
+function moveBeam(a, l) {
+  spans.forEach(x => x.classList.remove('win'));
+  for (let j = a; j < a + l && j < spans.length; j++) spans[j].classList.add('win', 'seen');
+  const first = spans[a], lastS = spans[Math.min(a + l, spans.length) - 1]; if (!first) return;
+  const v = $('view'), mid = (first.offsetTop + lastS.offsetTop + lastS.offsetHeight) / 2;
+  const target = Math.max(0, Math.min(v.scrollHeight - v.clientHeight, mid - v.clientHeight / 2));
+  v.scrollTo({ top: target, behavior: calm ? 'auto' : 'smooth' });
+  $('beam').style.top = (mid - target - 45) + 'px';
+}
+let anim = 0;
+function showPct(pct, label) {
+  const arc = $('arc'), col = label === 'Human' ? 'var(--gr)' : label === 'Mixed' ? 'var(--am)' : 'url(#g)';
+  arc.style.strokeDashoffset = CIRC * (1 - pct / 100); arc.style.opacity = pct === 0 ? 0 : 1; arc.style.stroke = col;
+  arc.style.filter = label === 'AI' ? '' : 'none';
+  const el = $('pct'); el.className = 'num' + (label === 'AI' ? ' ai' : label === 'Mixed' ? ' mix' : pct > 0 ? ' low' : '');
+  cancelAnimationFrame(anim);
+  if (calm || pct === 0) { el.textContent = pct + '%'; return; }
+  const t0 = performance.now();
+  const step = t => { const f = Math.min(1, (t - t0) / 1300), e = 1 - Math.pow(1 - f, 3); el.textContent = Math.round(pct * e) + '%'; if (f < 1) anim = requestAnimationFrame(step); };
+  anim = requestAnimationFrame(step);
+}
+const VERD = {
+  Human: p => p === 0 ? 'No AI writing detected.' : 'Low score. Scores under 20% are usually false positives (Turnitin doesn\'t even show a number here).',
+  Mixed: p => `Mixed. About ${p}% looks AI generated, in stretches next to clearly human parts.`,
+  AI: p => `${p}% of this paper looks AI generated.`
+};
+function render(stagger) {
+  if (!last) return;
+  const T = +$('thr').value, j = judge(last, T), sg = signals(last);
+  last.j = j; last.sig = sg;
+  $('sF').textContent = j.flagged; $('sN').textContent = last.n; $('sW').textContent = last.words;
+  showPct(j.pct, j.label);
+  $('chips').innerHTML = `<span class="chip ${j.label}">${j.label}</span><span class="chip">${j.conf} confidence</span>` + (j.polPct ? `<span class="chip Pol">${j.polPct}% AI-polished</span>` : '');
+  $('verdict').textContent = VERD[j.label](j.pct) + (j.polPct >= 10 ? ` Another ${j.polPct}% reads like human writing touched up by AI (Grammarly-style edits).` : '');
+  $('sig').innerHTML = sg.out.map(([n, v, [c, t], d]) => `<div><b>${esc(n)}: ${esc(v)}</b><em class="${c}">${esc(t)}</em><small>${esc(d)}</small></div>`).join('');
+  paint(spans, last, j, stagger);
+}
+
+// ---------- file upload (.txt, .docx, .pdf) ----------
+let pdfjs = null;
+async function readFile(f) {
+  const name = f.name.toLowerCase();
+  if (name.endsWith('.docx')) { const r = await mammoth.extractRawText({ arrayBuffer: await f.arrayBuffer() }); return r.value; }
+  if (name.endsWith('.pdf')) {
+    if (!pdfjs) { pdfjs = await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@6.4.299/build/pdf.min.mjs'); pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdf.worker.min.js', location.href).href; }
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise; let out = '';
+    for (let p = 1; p <= doc.numPages; p++) {
+      const tc = await (await doc.getPage(p)).getTextContent(); let line = '';
+      for (const it of tc.items) { line += it.str; if (it.hasEOL) { out += line.trim() + (/[.!?:"]$/.test(line.trim()) ? '\n' : ' '); line = ''; } else if (!/\s$/.test(line)) line += ''; }
+      out += line + '\n';
+    }
+    return out.replace(/[ \t]+/g, ' ').replace(/ \n/g, '\n');
+  }
+  return await f.text();
+}
+function hookDrop(el, onFile) {
+  el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('drag'); });
+  el.addEventListener('dragleave', () => el.classList.remove('drag'));
+  el.addEventListener('drop', e => { e.preventDefault(); el.classList.remove('drag'); const f = e.dataTransfer.files[0]; if (f) onFile(f); });
+}
+async function loadInto(f, ta, say) {
+  try { say('Reading ' + f.name + '…'); ta.value = (await readFile(f)).trim(); ta.dispatchEvent(new Event('input')); say('Loaded ' + f.name + '. Hit scan when ready.'); }
+  catch (e) { say('Could not read that file: ' + e.message); }
+}
+
+// ---------- main scan ----------
+async function analyze() {
+  const raw = $('txt').value, ss = splitSentences(raw), words = ss.reduce((a, s) => a + wc(s), 0);
+  $('sW').textContent = words;
+  if (ss.length < 3) { $('verdict').textContent = 'Not enough full sentences to score.'; return; }
+  if (words < 300 && !$('force').checked) { $('pct').textContent = '--'; $('chips').innerHTML = ''; $('verdict').textContent = `Only ${words} words of prose. Turnitin skips papers under 300 words (you can force it in Settings).`; return; }
+  const m = CFG.models.find(x => x.id === $('model').value);
+  $('go').disabled = true; $('dial').classList.add('busy'); $('dot').classList.add('on'); $('chips').innerHTML = '';
+  $('arc').style.strokeDashoffset = CIRC; $('arc').style.opacity = 0; $('pct').textContent = '…'; $('pct').className = 'num'; $('verdict').textContent = 'Scanning…';
+  $('view').innerHTML = paperHTML(raw); spans = [...$('view').querySelectorAll('.s')];
+  const P = $('paper'); P.classList.remove('done'); P.classList.add('scan'); $('edit').hidden = false;
+  $('mode').textContent = 'Scanning: the glowing box is the window being scored';
+  try {
+    const t0 = performance.now();
+    last = await scoreText(raw, m, { say: status, bar: setBar, win: (wins, start, d) => {
+      for (let w = start; w < d; w++) for (let k = wins[w][0]; k < wins[w][0] + wins[w][1]; k++) spans[k] && spans[k].classList.add('seen');
+      const [a, l] = wins[d - 1]; moveBeam(a, l);
+    } });
+    P.classList.remove('scan'); P.classList.add('done'); spans.forEach(x => x.classList.remove('win'));
+    $('mode').textContent = 'Marked-up paper: hover a sentence to see why it was or wasn\'t flagged';
+    if (!calm) $('view').scrollTop = 0;
+    render(true);
+    status(`Done in ${((performance.now() - t0) / 1000).toFixed(1)} s with the ${m.name} model.`);
+  } catch (e) { status('Error: ' + e.message); console.error(e); P.classList.remove('scan'); }
+  $('go').disabled = false; $('dial').classList.remove('busy'); $('dot').classList.remove('on');
+}
+function editMode() { $('paper').classList.remove('scan', 'done'); $('edit').hidden = true; $('mode').textContent = 'Scanner bed: paste an essay or drop a .docx, .pdf or .txt file'; $('txt').focus(); }
+
+// ---------- compare drafts ----------
+const sides = [...document.querySelectorAll('.cside')].map(el => ({ el, ta: el.querySelector('textarea'), view: el.querySelector('.cview'), box: el.querySelector('.cbox'), r: null }));
+let upSide = null;
+sides.forEach(sd => {
+  const upd = () => sd.el.querySelector('.cwc').textContent = wc(sd.ta.value.trim()) + ' words';
+  sd.ta.addEventListener('input', upd);
+  sd.el.querySelector('.cup').onclick = () => { upSide = sd; $('cfile').click(); };
+  sd.el.querySelector('.cedit').onclick = () => { sd.box.classList.remove('done'); sd.el.querySelector('.cedit').hidden = true; };
+  hookDrop(sd.box, f => loadInto(f, sd.ta, t => $('cstatus').textContent = t));
+});
+$('cfile').onchange = e => { const f = e.target.files[0]; if (f && upSide) loadInto(f, upSide.ta, t => $('cstatus').textContent = t); e.target.value = ''; };
+async function compare() {
+  const m = CFG.models.find(x => x.id === $('cmodel').value), T = m.threshold;
+  if (sides.some(sd => splitSentences(sd.ta.value).length < 3)) { $('cstatus').textContent = 'Paste at least a few full sentences in both drafts.'; return; }
+  $('cgo').disabled = true; $('delta').classList.add('hide');
+  try {
+    for (const [k, sd] of sides.entries()) {
+      sd.r = await scoreText(sd.ta.value, m, { say: t => $('cstatus').textContent = `Draft ${'AB'[k]}: ${t}`, bar: f => $('cbar').style.width = ((k + f) * 50) + '%' });
+      const j = judge(sd.r, T); sd.r.j = j; sd.r.sig = signals(sd.r);
+      sd.view.innerHTML = paperHTML(sd.ta.value); sd.spans = [...sd.view.querySelectorAll('.s')];
+      paint(sd.spans, sd.r, j, false); sd.box.classList.add('done'); sd.el.querySelector('.cedit').hidden = false;
+      const num = sd.el.querySelector('.cnum'); num.textContent = j.pct + '%'; num.style.color = j.label === 'Human' ? 'var(--gr)' : j.label === 'Mixed' ? 'var(--am)' : 'var(--cy)';
+      const ch = sd.el.querySelector('.cchip'); ch.className = 'chip cchip ' + j.label; ch.textContent = j.label;
+      sd.el.querySelector('.cinfo').textContent = `${j.flagged} of ${sd.r.n} sentences flagged` + (j.polPct ? `, ${j.polPct}% AI-polished` : '') + `, ${sd.r.words} words, ${j.conf.toLowerCase()} confidence` + (sd.r.words < 300 ? ' (under 300 words)' : '');
+    }
+    const [a, b] = sides.map(sd => sd.r.j.pct), d = b - a;
+    const sigA = sides[0].r.sig.cv, sigB = sides[1].r.sig.cv;
+    $('delta').innerHTML = (d === 0 ? 'Both drafts score the same' : `Draft B is <span style="color:${d < 0 ? 'var(--gr)' : 'var(--cy)'}">${Math.abs(d)} points ${d < 0 ? 'lower' : 'higher'}</span> than Draft A`) +
+      `<small>${a}% to ${b}% flagged. Sentence length variety went from ${sigA.toFixed(2)} to ${sigB.toFixed(2)} (higher reads more human).</small>`;
+    $('delta').classList.remove('hide'); $('cstatus').textContent = `Done with the ${m.name} model.`;
+  } catch (e) { $('cstatus').textContent = 'Error: ' + e.message; console.error(e); }
+  $('cgo').disabled = false;
+}
+
+// ---------- setup ----------
+async function init() {
+  try {
+    CFG = await (await fetch('models/config.json')).json();
+    wp = new WordPiece(await (await fetch('vocab.txt')).text());
+    const opts = CFG.models.map(m => `<option value="${esc(m.id)}">${esc(m.name)} (${(m.bytes / 1e6).toFixed(0)} MB)</option>`).join('');
+    $('model').innerHTML = opts; $('cmodel').innerHTML = opts;
+    const pick = () => { const m = CFG.models.find(x => x.id === $('model').value); $('thr').value = m.threshold; $('thrv').textContent = (+m.threshold).toFixed(4); $('mstats').textContent = m.note || ''; $('tstats').textContent = CFG.models.map(x => x.note).join(' '); render(false); };
+    $('model').onchange = pick; pick();
+    status('Ready. The model downloads the first time you scan.');
+  } catch (e) { status('Could not load the model list: ' + e.message); }
+}
+function tab(cmp) {
+  $('scanTab').classList.toggle('hide', cmp); $('cmpTab').classList.toggle('hide', !cmp);
+  $('tabScan').setAttribute('aria-selected', !cmp); $('tabCmp').setAttribute('aria-selected', cmp);
+  if ((location.hash === '#compare') !== cmp) history.replaceState(null, '', cmp ? '#compare' : '#scan');
+}
+$('tabScan').onclick = () => tab(false); $('tabCmp').onclick = () => tab(true);
+addEventListener('hashchange', () => tab(location.hash === '#compare')); tab(location.hash === '#compare');
+
+$('go').onclick = analyze; $('cgo').onclick = compare; $('edit').onclick = editMode;
+$('up').onclick = () => $('file').click();
+$('file').onchange = e => { const f = e.target.files[0]; if (f) { editMode(); loadInto(f, $('txt'), status); } e.target.value = ''; };
+hookDrop($('paper'), f => { editMode(); loadInto(f, $('txt'), status); });
+$('clear').onclick = () => { $('txt').value = ''; count(); editMode(); try { localStorage.removeItem('aiw_txt'); } catch (e) {} };
+$('thr').oninput = () => { $('thrv').textContent = (+$('thr').value).toFixed(4); render(false); };
+function count() { $('wc').textContent = wc($('txt').value.trim()) + ' words'; }
+$('txt').oninput = () => { count(); try { localStorage.setItem('aiw_txt', $('txt').value); } catch (e) {} };
+try { $('txt').value = localStorage.getItem('aiw_txt') || ''; } catch (e) {}
+count();
+
+// hover reasons (main paper and both compare papers)
+const tip = $('tip');
+function hover(container, getR) {
+  container.addEventListener('pointermove', e => {
+    const s = e.target.closest('.s'), r = getR(); if (!s || !r || !r.j) { tip.style.display = 'none'; return; }
+    const i = +s.dataset.i, T = +$('thr').value || CFG.models[0].threshold, v = r.sc[i];
+    const why = reasons(r, i, T, r.sig);
+    const pv = r.pol ? `<br>AI-polished score ${(r.pol[i] * 100).toFixed(1)}%${r.j.pflags[i] ? ' (flagged as polished)' : ''}` : '';
+    tip.innerHTML = `<b>AI score ${(v * 100).toFixed(1)}%</b> ${r.j.flags[i] ? '(flagged)' : '(not flagged)'}${pv}<ul>${why.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+    tip.style.display = 'block'; tip.style.left = Math.min(innerWidth - 310, e.clientX + 12) + 'px'; tip.style.top = Math.min(innerHeight - 140, e.clientY + 14) + 'px';
+  });
+  container.addEventListener('pointerleave', () => tip.style.display = 'none');
+}
+hover($('view'), () => last); sides.forEach(sd => hover(sd.view, () => sd.r));
+init();
+}
+</script>
+</body>
+</html>
