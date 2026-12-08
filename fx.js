@@ -59,7 +59,7 @@
     hello: ['Hey. I am Alex-bot. Paste an essay and I will judge it. Respectfully.', 'Alex-bot reporting for duty. Feed me an essay.', 'Yo. Alex-bot here. Drop an essay. L F G.']
   };
   const pick = a => a[Math.floor(Math.random() * a.length)];
-  let el, bubble, hideBubbleT = null, voice = null, pokes = [], token = 0, pokeT = null;
+  let el, bubble, hideBubbleT = null, voice = null, pokes = [], token = 0, pokeT = null, eggLock = false;
   function chooseVoice() {
     try { const vs = speechSynthesis.getVoices(); voice = vs.find(v => /en[-_]US/i.test(v.lang) && /Google|David|Alex|Fred/i.test(v.name)) || vs.find(v => /^en/i.test(v.lang)) || null; } catch (e) {}
   }
@@ -96,13 +96,19 @@
     el = root; bubble = root.querySelector('.bubble');
     if (FX.bot) el.classList.add('on');
     root.querySelector('.holo').addEventListener('click', () => {
+      if (eggLock) return;   // the Easter egg can't be skipped or interrupted
       const now = Date.now(); pokes = pokes.filter(t => now - t < 2000); pokes.push(now);   // Easter egg needs 5 taps inside 2 s
       el.classList.remove('poked'); void el.offsetWidth; el.classList.add('poked');
       tone(900, 0.06, 'square', 0.12); tone(300, 0.15, 'sawtooth', 0.08, 0.04, 120);
       // stop the current line right away; only speak once the tapping pauses, so fast taps don't stack up
       token++; try { speechSynthesis.cancel(); } catch (e) {} talking(false);
       clearTimeout(pokeT);
-      if (pokes.length >= 5) { pokes = []; FX.glitch(); pokeT = setTimeout(() => say(pick(LINES.egg)), 120); }
+      if (pokes.length >= 5) {
+        pokes = []; eggLock = true; el.classList.add('locked'); FX.glitch();
+        const unlock = () => { eggLock = false; el && el.classList.remove('locked'); };
+        const safety = setTimeout(unlock, 7000);
+        pokeT = setTimeout(() => say(pick(LINES.egg), () => { clearTimeout(safety); setTimeout(unlock, 300); }), 120);
+      }
       else pokeT = setTimeout(() => say(pick(LINES.poke)), 260);
     });
   };
