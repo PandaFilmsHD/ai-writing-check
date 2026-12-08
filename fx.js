@@ -96,14 +96,14 @@
     el = root; bubble = root.querySelector('.bubble');
     if (FX.bot) el.classList.add('on');
     root.querySelector('.holo').addEventListener('click', () => {
-      const now = Date.now(); pokes = pokes.filter(t => now - t < 4000); pokes.push(now);
+      const now = Date.now(); pokes = pokes.filter(t => now - t < 2000); pokes.push(now);   // Easter egg needs 5 taps inside 2 s
       el.classList.remove('poked'); void el.offsetWidth; el.classList.add('poked');
       tone(900, 0.06, 'square', 0.12); tone(300, 0.15, 'sawtooth', 0.08, 0.04, 120);
       // stop the current line right away; only speak once the tapping pauses, so fast taps don't stack up
       token++; try { speechSynthesis.cancel(); } catch (e) {} talking(false);
       clearTimeout(pokeT);
       if (pokes.length >= 5) { pokes = []; FX.glitch(); pokeT = setTimeout(() => say(pick(LINES.egg)), 120); }
-      else pokeT = setTimeout(() => say(Math.random() < 0.06 ? pick(LINES.egg) : pick(LINES.poke)), 260);
+      else pokeT = setTimeout(() => say(pick(LINES.poke)), 260);
     });
   };
   FX.glitch = () => { if (!el) return; el.classList.remove('glitch'); void el.offsetWidth; el.classList.add('glitch'); noise(0.4, 0.12, 0, 2500); };
